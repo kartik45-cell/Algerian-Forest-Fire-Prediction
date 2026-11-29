@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FireCast – Forest Fire FWI Predictor</title>
+<link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+</head>
+<body>
+<header class="hero">
+  <div>
+    <h1>🔥 FireCast</h1>
+    <p>Algerian Forest Fire – Fire Weather Index predictor with safety advice, FireBot &amp; downloads</p>
+  </div>
+  <button id="themeBtn" class="ghost" title="Toggle dark mode">🌙</button>
+</header>
+
+<div class="layout">
+  <!-- ============ SIDEBAR ============ -->
+  <aside class="sidebar">
+    <h2>🎛️ Weather Inputs</h2>
+    <div class="row">
+      <select id="preset">
+        <option value="">⚡ Quick scenario…</option>
+        {% for name in presets %}<option value="{{ name }}">{{ name }}</option>{% endfor %}
+      </select>
+      <button id="randomBtn" class="ghost" title="Random day from dataset">🎲</button>
+    </div>
+
+    {% for k, r in ranges.items() %}
+    <div class="slider">
+      <label for="in_{{ k }}" title="{{ r[5] }}">{{ k }} <small>{{ r[4] }}</small>
+        <output id="out_{{ k }}">{{ r[2] }}</output></label>
+      <input type="range" id="in_{{ k }}" data-key="{{ k }}" min="{{ r[0] }}" max="{{ r[1] }}" step="{{ r[3] }}" value="{{ r[2] }}">
+      <span class="hint">{{ r[5] }}</span>
+    </div>
+    {% endfor %}
+
+    <div class="toggle">
+      <span>Fire observed today?</span>
+      <div class="seg" id="seg_Classes">
+        <button data-v="0" class="active">No 🌱</button><button data-v="1">Yes 🔥</button>
+      </div>
+    </div>
+    <div class="toggle">
+      <span>Region</span>
+      <div class="seg" id="seg_Region">
+        <button data-v="0" class="active">Bejaia</button><button data-v="1">Sidi-Bel Abbes</button>
+      </div>
+    </div>
+  </aside>
+
+  <!-- ============ MAIN ============ -->
+  <main>
+    <nav class="tabs">
+      <button class="tab active" data-tab="predict">🎯 Predict</button>
+      <button class="tab" data-tab="whatif">🧪 What-If</button>
+      <button class="tab" data-tab="batch">📂 Batch</button>
+      <button class="tab" data-tab="chat">🤖 FireBot</button>
+      <button class="tab" data-tab="data">📊 Data</button>
+      <button class="tab" data-tab="history">📥 History</button>
+    </nav>
+
+    <!-- PREDICT -->
+    <section id="tab-predict" class="panel active">
+      <div class="grid2">
+        <div class="card center">
+          <svg id="gauge" viewBox="0 0 220 130" width="100%" style="max-width:340px">
+            <path d="M20 110 A90 90 0 0 1 200 110" fill="none" stroke="var(--track)" stroke-width="18" stroke-linecap="round"/>
+            <path id="gaugeArc" d="M20 110 A90 90 0 0 1 200 110" fill="none" stroke="#2e9e5b" stroke-width="18" stroke-linecap="round"
+                  stroke-dasharray="283" stroke-dashoffset="283" style="transition:all .5s"/>
+            <text id="gaugeVal" x="110" y="95" text-anchor="middle" font-size="34" font-weight="700" fill="var(--text)">0</text>
+            <text x="110" y="118" text-anchor="middle" font-size="10" fill="var(--muted)">Predicted FWI</text>
+          </svg>
+          <div id="badge" class="badge">—</div>
+        </div>
+        <div class="card">
+          <h3>✅ What should you do?</h3>
+          <ul id="advice"></ul>
+          <h3>Why this prediction?</h3>
+          <canvas id="contribChart" height="190"></canvas>
+          <small class="muted">Feature impact on the prediction (right = raises FWI, left = lowers it).</small>
+        </div>
+      </div>
+      <div class="actions">
+        <button id="saveBtn" class="primary">💾 Save to history</button>
+        <button id="dlReport">⬇️ Report (.txt)</button>
+        <button id="dlResult">⬇️ Result (.csv)</button>
+      </div>
+    </section>
+
+    <!-- WHAT-IF -->
+    <section id="tab-whatif" class="panel">
+      <div class="card">
+        <h3>🧪 How does one factor change the risk?</h3>
+        <select id="whatifFeat">{% for k in ranges %}<option>{{ k }}</option>{% endfor %}</select>
+        <canvas id="whatifChart" height="110"></canvas>
+      </div>
+      <div class="card">
+        <h3>Compare two scenarios</h3>
+        <div class="row">
+          <select id="cmpA">{% for n in presets %}<option {% if loop.index == 2 %}selected{% endif %}>{{ n }}</option>{% endfor %}</select>
+          <select id="cmpB">{% for n in presets %}<option {% if loop.index == 3 %}selected{% endif %}>{{ n }}</option>{% endfor %}</select>
+        </div>
+        <div id="cmpOut" class="grid2"></div>
+      </div>
+    </section>
+
+    <!-- BATCH -->
+    <section id="tab-batch" class="panel">
+      <div class="card">
+        <h3>📂 Predict many days at once</h3>
+        <p>Upload a CSV with columns: <code>{{ features|join(', ') }}</code></p>
+        <div class="row">
+          <a href="/api/template.csv" class="btnlink">⬇️ CSV template</a>
+          <input type="file" id="batchFile" accept=".csv">
+          <button id="batchRun" class="primary">Run predictions</button>
+        </div>
+        <p id="batchMsg" class="muted"></p>
+        <div id="batchResult" hidden>
+          <div class="stats" id="batchStats"></div>
+          <div class="tablewrap"><table id="batchTable"></table></div>
+          <button id="batchDl" class="primary">⬇️ Download predictions (.csv)</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- CHAT -->
+    <section id="tab-chat" class="panel">
+      <div class="card chat">
+        <div class="chips">
+          <button class="chip">What is FWI?</button><button class="chip">Explain my result</button>
+          <button class="chip">How to reduce fire risk?</button><button class="chip">Highest FWI ever?</button>
+        </div>
+        <div id="chatLog" class="chatlog"></div>
+        <div class="row">
+          <input id="chatInput" type="text" placeholder="e.g. predict temp 38 rh 30 wind 20 ffmc 92 dmc 40 isi 12" maxlength="500">
+          <button id="chatSend" class="primary">Send</button>
+        </div>
+        <button id="chatDl" class="ghost small">⬇️ Download chat</button>
+      </div>
+    </section>
+
+    <!-- DATA -->
+    <section id="tab-data" class="panel">
+      <div class="stats" id="dataStats"></div>
+      <div class="grid2">
+        <div class="card"><h3>FWI vs <select id="dataFeat">{% for k in ranges %}<option>{{ k }}</option>{% endfor %}</select></h3>
+          <canvas id="scatterChart" height="200"></canvas></div>
+        <div class="card"><h3>Average FWI by month</h3><canvas id="monthChart" height="200"></canvas></div>
+      </div>
+      <div class="card"><h3>Correlation heatmap</h3><div class="tablewrap" id="heatmap"></div></div>
+    </section>
+
+    <!-- HISTORY -->
+    <section id="tab-history" class="panel">
+      <div class="card">
+        <h3>📥 Prediction history</h3>
+        <div class="tablewrap"><table id="histTable"></table></div>
+        <p id="histEmpty" class="muted">Nothing saved yet. Go to <b>Predict</b> and press <b>Save to history</b>.</p>
+        <div class="actions" id="histActions" hidden>
+          <button data-fmt="csv">⬇️ CSV</button><button data-fmt="json">⬇️ JSON</button><button data-fmt="xlsx">⬇️ Excel</button>
+          <button id="histClear" class="danger">🗑️ Clear</button>
+        </div>
+      </div>
+    </section>
+  </main>
+</div>
+<div id="toast" class="toast"></div>
+<footer>Model: Ridge Regression • Data: Algerian Forest Fires 2012 • Built with Flask</footer>
+<script>window.PRESETS = {{ presets|tojson }};</script>
+<script src="{{ url_for('static', filename='js/app.js') }}"></script>
+</body>
+</html>
