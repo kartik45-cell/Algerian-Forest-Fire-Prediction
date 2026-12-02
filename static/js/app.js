@@ -70,7 +70,6 @@ async function doPredict() {
     const b = $("#badge"); b.textContent = r.level + " RISK"; b.style.background = r.colour;
     $("#advice").innerHTML = r.advice.map(a => `<li>${esc(a)}</li>`).join("");
     drawContrib(r.contributions);
-    if ($("#tab-whatif").classList.contains("active")) loadWhatIf();
   } catch (e) { toast("⚠️ " + e.message); }
 }
 function drawContrib(c) {
@@ -82,26 +81,6 @@ function drawContrib(c) {
   };
   if (charts.contrib) { charts.contrib.data = cfg.data; charts.contrib.update(); }
   else charts.contrib = new Chart($("#contribChart"), cfg);
-}
-
-/* ---------------- what-if ---------------- */
-async function loadWhatIf() {
-  try {
-    const feat = $("#whatifFeat").value;
-    const r = await post("/api/whatif", { feature: feat, inputs: inputs() });
-    const data = {
-      labels: r.xs,
-      datasets: [
-        { label: "Predicted FWI", data: r.ys, borderColor: "#ea580c", pointRadius: 0, tension: .25, borderWidth: 3 },
-        { label: "Your value", data: r.xs.map(x => Math.abs(x - r.current_x) < (r.xs[1] - r.xs[0]) / 2 ? r.current_y : null), pointRadius: 8, pointBackgroundColor: "#000", showLine: false }
-      ]
-    };
-    if (charts.whatif) { charts.whatif.data = data; charts.whatif.options.scales.x.title.text = feat + " " + r.unit; charts.whatif.update(); }
-    else charts.whatif = new Chart($("#whatifChart"), { type: "line", data, options: { scales: { x: { title: { display: true, text: feat + " " + r.unit } }, y: { title: { display: true, text: "FWI" } } } } });
-    const c = await post("/api/compare", { a: $("#cmpA").value, b: $("#cmpB").value });
-    const diff = (c.b.fwi - c.a.fwi).toFixed(2);
-    $("#cmpOut").innerHTML = [c.a, c.b].map((x, i) => `<div class="stat"><span>${esc(x.name)}</span><b style="color:${x.colour}">${x.fwi}</b><span>${x.level}${i ? " • " + (diff >= 0 ? "+" : "") + diff + " vs A" : ""}</span></div>`).join("");
-  } catch (e) { toast("⚠️ " + e.message); }
 }
 
 /* ---------------- batch ---------------- */
@@ -142,28 +121,6 @@ async function sendChat(text) {
   renderChat();
 }
 
-/* ---------------- data ---------------- */
-async function loadData() {
-  try {
-    const feat = $("#dataFeat").value;
-    const d = await (await fetch("/api/data?feature=" + feat)).json();
-    if (d.error) { $("#dataStats").innerHTML = `<div class="stat">${d.error}</div>`; return; }
-    $("#dataStats").innerHTML = [["rows", "Days"], ["avg", "Avg FWI"], ["max", "Max FWI"], ["fire_days", "Fire days"]].map(([k, l]) => `<div class="stat"><b>${d.stats[k]}</b><span>${l}</span></div>`).join("");
-    const sc = { datasets: [
-      { label: "Fire", data: d.scatter.filter(p => p.fire).map(p => ({ x: p.x, y: p.y })), backgroundColor: "rgba(214,50,43,.6)" },
-      { label: "No fire", data: d.scatter.filter(p => !p.fire).map(p => ({ x: p.x, y: p.y })), backgroundColor: "rgba(46,158,91,.6)" }] };
-    if (charts.scatter) { charts.scatter.data = sc; charts.scatter.update(); }
-    else charts.scatter = new Chart($("#scatterChart"), { type: "scatter", data: sc, options: { scales: { y: { title: { display: true, text: "FWI" } } } } });
-    const mo = { labels: d.monthly.labels, datasets: [{ data: d.monthly.values, backgroundColor: "#ea580c" }] };
-    if (charts.month) { charts.month.data = mo; charts.month.update(); }
-    else charts.month = new Chart($("#monthChart"), { type: "bar", data: mo, options: { plugins: { legend: { display: false } } } });
-    const cols = d.corr.cols;
-    const col = v => { const a = Math.abs(v); return v >= 0 ? `rgba(234,88,12,${a})` : `rgba(37,99,235,${a})`; };
-    $("#heatmap").innerHTML = `<table class="heat"><tr><th></th>${cols.map(c => `<th>${c}</th>`).join("")}</tr>` +
-      d.corr.values.map((row, i) => `<tr><th>${cols[i]}</th>${row.map(v => `<td style="background:${col(v)}">${v}</td>`).join("")}</tr>`).join("") + "</table>";
-  } catch (e) { toast("⚠️ Could not load data"); }
-}
-
 /* ---------------- history ---------------- */
 function saveHistory() { try { localStorage.setItem("fc_history", JSON.stringify(history)); } catch (e) {} }
 function renderHistory() {
@@ -197,8 +154,6 @@ document.addEventListener("DOMContentLoaded", () => {
   $$(".tab").forEach(t => t.addEventListener("click", () => {
     $$(".tab").forEach(x => x.classList.toggle("active", x === t));
     $$(".panel").forEach(p => p.classList.toggle("active", p.id === "tab-" + t.dataset.tab));
-    if (t.dataset.tab === "whatif") loadWhatIf();
-    if (t.dataset.tab === "data") loadData();
     if (t.dataset.tab === "history") renderHistory();
   }));
 
@@ -211,10 +166,6 @@ document.addEventListener("DOMContentLoaded", () => {
   $("#dlResult").addEventListener("click", () => download("/api/download/result", inputs(), "fwi_prediction.csv"));
   $$("#histActions [data-fmt]").forEach(b => b.addEventListener("click", () => download("/api/download/history/" + b.dataset.fmt, history, "fwi_history." + b.dataset.fmt)));
   $("#histClear").addEventListener("click", () => { history = []; saveHistory(); renderHistory(); });
-
-  $("#whatifFeat").addEventListener("change", loadWhatIf);
-  $("#cmpA").addEventListener("change", loadWhatIf); $("#cmpB").addEventListener("change", loadWhatIf);
-  $("#dataFeat").addEventListener("change", loadData);
 
   $("#batchRun").addEventListener("click", () => runBatch(false));
   $("#batchDl").addEventListener("click", () => runBatch(true));

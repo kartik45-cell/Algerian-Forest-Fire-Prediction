@@ -55,10 +55,8 @@
   <main>
     <nav class="tabs">
       <button class="tab active" data-tab="predict">🎯 Predict</button>
-      <button class="tab" data-tab="whatif">🧪 What-If</button>
       <button class="tab" data-tab="batch">📂 Batch</button>
       <button class="tab" data-tab="chat">🤖 FireBot</button>
-      <button class="tab" data-tab="data">📊 Data</button>
       <button class="tab" data-tab="history">📥 History</button>
     </nav>
 
@@ -87,23 +85,6 @@
         <button id="saveBtn" class="primary">💾 Save to history</button>
         <button id="dlReport">⬇️ Report (.txt)</button>
         <button id="dlResult">⬇️ Result (.csv)</button>
-      </div>
-    </section>
-
-    <!-- WHAT-IF -->
-    <section id="tab-whatif" class="panel">
-      <div class="card">
-        <h3>🧪 How does one factor change the risk?</h3>
-        <select id="whatifFeat">{% for k in ranges %}<option>{{ k }}</option>{% endfor %}</select>
-        <canvas id="whatifChart" height="110"></canvas>
-      </div>
-      <div class="card">
-        <h3>Compare two scenarios</h3>
-        <div class="row">
-          <select id="cmpA">{% for n in presets %}<option {% if loop.index == 2 %}selected{% endif %}>{{ n }}</option>{% endfor %}</select>
-          <select id="cmpB">{% for n in presets %}<option {% if loop.index == 3 %}selected{% endif %}>{{ n }}</option>{% endfor %}</select>
-        </div>
-        <div id="cmpOut" class="grid2"></div>
       </div>
     </section>
 
@@ -140,17 +121,6 @@
         </div>
         <button id="chatDl" class="ghost small">⬇️ Download chat</button>
       </div>
-    </section>
-
-    <!-- DATA -->
-    <section id="tab-data" class="panel">
-      <div class="stats" id="dataStats"></div>
-      <div class="grid2">
-        <div class="card"><h3>FWI vs <select id="dataFeat">{% for k in ranges %}<option>{{ k }}</option>{% endfor %}</select></h3>
-          <canvas id="scatterChart" height="200"></canvas></div>
-        <div class="card"><h3>Average FWI by month</h3><canvas id="monthChart" height="200"></canvas></div>
-      </div>
-      <div class="card"><h3>Correlation heatmap</h3><div class="tablewrap" id="heatmap"></div></div>
     </section>
 
     <!-- HISTORY -->
